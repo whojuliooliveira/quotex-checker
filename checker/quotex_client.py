@@ -20,12 +20,28 @@ logger = logging.getLogger(__name__)
 RECENT_CANDLE_THRESHOLD_SECONDS = 15 * 60
 
 
+def _otp_callback(prompt: str) -> str:
+    """Devolve o PIN de verificação vindo de QUOTEX_OTP_CODE — sem isso,
+    pyquotex cairia em input() e travaria (EOFError) num container sem
+    terminal interativo.
+    """
+    if not config.QUOTEX_OTP_CODE:
+        raise RuntimeError(
+            "Quotex pediu um código PIN de verificação (enviado por e-mail) "
+            "e QUOTEX_OTP_CODE não está definido. Defina essa variável de "
+            "ambiente com o código recebido e reinicie o serviço."
+        )
+    logger.info("Usando QUOTEX_OTP_CODE para responder ao prompt: %s", prompt)
+    return config.QUOTEX_OTP_CODE
+
+
 class QuotexReadOnlyClient:
     def __init__(self) -> None:
         self._client = Quotex(
             email=config.QUOTEX_EMAIL,
             password=config.QUOTEX_PASSWORD,
             lang="pt",
+            on_otp_callback=_otp_callback,
         )
         self._connected = False
         # cache por (asset, period): resultado da última busca histórica,
